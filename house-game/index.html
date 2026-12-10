@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>新家找钥匙</title>
+<meta name="claude:search" content="A first-person 3D walk-through game of a three-bedroom, two-bathroom apartment built 1:1 from its floor plan. The player walks room to room with keyboard, mouse or touch joystick and has to find five golden keys hidden in the rooms before the timer runs out, with a minimap, hints and a day/dusk lighting switch. Similar to a house explorer or scavenger hunt game.">
+<style>
+/* VOICE: playful but tidy, an architect's model you can walk into
+   IDEA: the drawing sheet come alive — plan paper HUD, gold keys
+   PICTURE: full-screen 3D interior, minimap as a little plan sheet
+   COLOUR and TYPE: plan paper #f6f3ec, ink #1d2a33, key gold #e8a317; system CJK sans
+   LAYOUT: canvas full bleed, HUD bar top, map top-right, controls bottom */
+:root{color-scheme:light dark;--paper:#f6f3ec;--ink:#1d2a33;--gold:#e8a317;--line:#c9c1b1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3ef;color:var(--ink);font:15px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
+.chip{background:rgba(246,243,236,.92);border:1px solid var(--line);border-radius:10px;padding:6px 12px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap}
+.chip b{font-size:20px;font-variant-numeric:tabular-nums}
+.chip.key b{color:#b57a00}
+.chip.warn b{color:#c0392b}
+#room{font-weight:600}
+#map{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;width:clamp(130px,22vw,200px);aspect-ratio:122/118;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.bar{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:10px;display:flex;gap:8px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.go{background:var(--gold);border-color:#b57a00;color:#1d1300;font-size:18px;min-height:52px;padding:0 32px}
+#joy{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(246,243,236,.35);border:2px solid rgba(29,42,51,.25);display:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(246,243,236,.9);border:1px solid var(--line)}
+.touch #joy{display:block}
+.ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(29,42,51,.45);padding:16px}
+.card{background:var(--paper);border-radius:18px;padding:clamp(20px,4vw,36px);max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center}
+.card h1{font-size:clamp(28px,6vw,40px);line-height:1.1;margin:0 0 6px}
+.card .sub{color:#5c6770;margin:0 0 16px}
+.card ul{text-align:left;padding-left:1.2em;margin:0 0 18px}
+.card li{margin:4px 0}
+.keyart{width:84px;height:84px;margin:0 auto 8px;display:block}
+.hide{display:none!important}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:28px;font-weight:700;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
+@media(max-width:600px){.chip{padding:4px 9px}.chip b{font-size:17px}.hud{right:calc(clamp(130px,22vw,200px) + 18px)}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="chip key">钥匙 <b id="kc">0/5</b></div>
+  <div class="chip" id="tchip">剩余 <b id="tm">150</b> 秒</div>
+  <div class="chip">你在 <span id="room">玄关</span></div>
+</div>
+<canvas id="map" width="400" height="387"></canvas>
+<div id="cross"></div>
+<div id="joy"><div id="knob"></div></div>
+<div class="bar">
+  <button id="hint">提示 −10秒</button>
+  <button id="sky">黄昏</button>
+</div>
+<div id="toast"></div>
+
+<div class="ov" id="start">
+  <div class="card">
+    <svg class="keyart" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="#fbe7b5"/><circle cx="30" cy="34" r="12" fill="none" stroke="#e8a317" stroke-width="7"/><path d="M39 42 L64 62 M56 56 L50 63 M62 61 L57 67" stroke="#e8a317" stroke-width="7" stroke-linecap="round"/></svg>
+    <h1>新家找钥匙</h1>
+    <p class="sub">三室两厅两卫 · 120㎡ · 按户型图 1:1 搭建</p>
+    <ul>
+      <li>5 把金钥匙藏在不同房间，150 秒内全部找到</li>
+      <li>电脑：WASD / 方向键走路，鼠标转头，Shift 快跑；H 提示，T 切换黄昏，Esc 放开鼠标</li>
+      <li>手机：左下摇杆走路，右半屏滑动转头</li>
+      <li>走到钥匙旁边自动捡起；卡住了就点“提示”</li>
+    </ul>
+    <button class="go" id="go">开始</button>
+    <p class="sub" id="best" style="margin:14px 0 0"></p>
+  </div>
+</div>
+<div class="ov hide" id="end">
+  <div class="card">
+    <h1 id="endT"></h1>
+    <p class="sub" id="endS"></p>
+    <button class="go" id="again">再来一局</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const D={"rooms":[{"id":"kitchen","label":"厨房","uses":"kitchen","poly":[[0,0],[3000,0],[3000,3600],[0,3600]]},{"id":"entry","label":"玄关","uses":"entry","poly":[[3000,0],[5400,0],[5400,3600],[3000,3600]]},{"id":"bath2","label":"公卫","uses":"bath","poly":[[5400,0],[7400,0],[7400,3600],[5400,3600]]},{"id":"bed3","label":"次卧2","uses":"bedroom","poly":[[7400,0],[10800,0],[10800,3600],[7400,3600]]},{"id":"store","label":"储藏","uses":"storage","poly":[[10800,0],[12000,0],[12000,3600],[10800,3600]]},{"id":"dining","label":"餐厅","uses":"dining","poly":[[0,3600],[5400,3600],[5400,6000],[0,6000]]},{"id":"hall","label":"走廊","uses":"hall","poly":[[5400,3600],[12000,3600],[12000,4800],[5400,4800]]},{"id":"living","label":"客厅","uses":"living","poly":[[0,6000],[5400,6000],[5400,10000],[0,10000]]},{"id":"bed2","label":"次卧1","uses":"bedroom","poly":[[5400,4800],[8600,4800],[8600,10000],[5400,10000]]},{"id":"master","label":"主卧","uses":"bedroom","poly":[[8600,4800],[10200,4800],[10200,7000],[12000,7000],[12000,10000],[8600,10000]]},{"id":"bath1","label":"主卫","uses":"bath","poly":[[10200,4800],[12000,4800],[12000,7000],[10200,7000]]}],"ops":[{"kind":"door","x":4200,"y":0,"w":1000,"style":""},{"kind":"door","x":1500,"y":3600,"w":1400,"style":"sliding"},{"kind":"door","x":6400,"y":3600,"w":800,"style":""},{"kind":"door","x":8200,"y":3600,"w":900,"style":""},{"kind":"door","x":11400,"y":3600,"w":800,"style":""},{"kind":"door","x":7900,"y":4800,"w":900,"style":""},{"kind":"door","x":9400,"y":4800,"w":900,"style":""},{"kind":"door","x":10200,"y":6300,"w":800,"style":""},{"kind":"window","x":1500,"y":0,"w":1500,"style":""},{"kind":"window","x":0,"y":2400,"w":900,"style":""},{"kind":"window","x":6400,"y":0,"w":800,"style":""},{"kind":"window","x":9100,"y":0,"w":1800,"style":""},{"kind":"window","x":11400,"y":0,"w":600,"style":""},{"kind":"window","x":0,"y":4800,"w":1500,"style":""},{"kind":"window","x":0,"y":8000,"w":1800,"style":""},{"kind":"window","x":7000,"y":10000,"w":1800,"style":""},{"kind":"window","x":10300,"y":10000,"w":2000,"style":""},{"kind":"window","x":12000,"y":8500,"w":1500,"style":""},{"kind":"window","x":12000,"y":5900,"w":800,"style":""},{"kind":"door","x":2700,"y":10000,"w":3000,"style":"glazed_sliding"}],"opens":[{"a":"entry","b":"dining","w":2300},{"a":"dining","b":"hall","w":1100},{"a":"dining","b":"living","w":4000}],"furn":[{"c":"kitchen_sink","x":1100,"y":100,"w":800,"h":600},{"c":"stove","x":2350,"y":1500,"w":600,"h":600},{"c":"fridge","x":100,"y":100,"w":600,"h":650},{"c":"counter","x":2350,"y":100,"w":600,"h":600},{"c":"shower","x":11000,"y":4850,"w":900,"h":900},{"c":"basin","x":10250,"y":4850,"w":600,"h":450},{"c":"wc","x":11250,"y":6000,"w":400,"h":700},{"c":"shoe_cabinet","x":3050,"y":1400,"w":300,"h":800},{"c":"washer","x":6750,"y":100,"w":600,"h":600},{"c":"wc","x":5450,"y":1600,"w":700,"h":400},{"c":"basin","x":6900,"y":1500,"w":450,"h":600},{"c":"shower","x":5450,"y":100,"w":900,"h":900},{"c":"double_bed","x":9400,"y":7900,"w":1800,"h":2000},{"c":"wardrobe","x":8650,"y":6500,"w":600,"h":1800},{"c":"bed","x":6250,"y":7900,"w":1500,"h":2000},{"c":"wardrobe","x":5450,"y":6500,"w":600,"h":1800},{"c":"bed","x":8350,"y":100,"w":1500,"h":2000},{"c":"wardrobe","x":10150,"y":900,"w":600,"h":1800},{"c":"dining_table","x":2000,"y":4150,"w":1400,"h":1300},{"c":"sofa","x":4450,"y":7000,"w":900,"h":2000},{"c":"coffee_table","x":3450,"y":7500,"w":600,"h":1000}],"balcony":{"x":0,"y":10100,"w":5400,"h":1500}};
+const H=2.8, EYE=1.6, R=0.25, TOTAL=150, NKEYS=5;
+const m=v=>v/1000;
+
+/* ---------- scene ---------- */
+const cv=document.getElementById('c');
+const ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(72,1,0.05,200);
+cam.rotation.order='YXZ';
+function resize(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const hemi=new THREE.HemisphereLight(0xffffff,0xd9cfbf,0.85);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff4e0,0.45);sun.position.set(4,12,22);scene.add(sun);
+const amb=new THREE.AmbientLight(0xffffff,0.2);scene.add(amb);
+let dusk=false;
+function setSky(){
+  scene.background=new THREE.Color(dusk?0xe9a36b:0xcfe3ef);
+  hemi.color.set(dusk?0xffc89a:0xffffff);hemi.intensity=dusk?0.6:0.8;
+  sun.color.set(dusk?0xff9a4d:0xfff4e0);sun.position.set(dusk?-14:4,dusk?3:12,dusk?14:22);
+  amb.color.set(dusk?0xffd7a8:0xffffff);
+  document.getElementById('sky').textContent=dusk?'白天':'黄昏';
+}
+setSky();
+
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o));
+function box(x1,z1,x2,z2,y1,y2,material){
+  const g=new THREE.BoxGeometry(Math.abs(x2-x1),y2-y1,Math.abs(z2-z1));
+  const me=new THREE.Mesh(g,material);me.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);scene.add(me);return me;
+}
+
+/* ground */
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),mat(0x9cbf7a));
+ground.rotation.x=-Math.PI/2;ground.position.set(6,-0.02,5);scene.add(ground);
+
+/* ---------- floors with painted labels ---------- */
+const FLOOR={living:'#d9b98c',bedroom:'#cfa877',dining:'#d9b98c',hall:'#d9b98c',kitchen:'#e4e1da',bath:'#dfe6e8',entry:'#e4dccd',storage:'#d6cfc2'};
+const bb=p=>{const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);return{x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)}};
+for(const r of D.rooms){
+  const b=bb(r.poly), w=b.x2-b.x1, h=b.y2-b.y1;
+  const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);
+  const g=c.getContext('2d');g.fillStyle=FLOOR[r.uses]||'#ddd';g.fillRect(0,0,c.width,c.height);
+  const wood=['living','bedroom','dining','hall'].includes(r.uses);
+  g.strokeStyle='rgba(0,0,0,.07)';g.lineWidth=2;
+  const step=wood?512*150/w:512*600/w;
+  for(let y=0;y<c.height;y+=step){g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.stroke();}
+  if(!wood)for(let x=0;x<c.width;x+=step){g.beginPath();g.moveTo(x,0);g.lineTo(x,c.height);g.stroke();}
+  g.fillStyle='rgba(29,42,51,.28)';g.font='bold '+Math.round(512*600/w)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(r.label,c.width/2,c.height/2);
+  const tex=new THREE.CanvasTexture(c);
+  const shape=new THREE.Shape(r.poly.map(p=>new THREE.Vector2(m(p[0]),-m(p[1]))));
+  const geo=new THREE.ShapeGeometry(shape);
+  const uv=geo.attributes.uv, pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){uv.setXY(i,(pos.getX(i)*1000-b.x1)/w,1-((-pos.getY(i)*1000)-b.y1)/h);}
+  const fl=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.9}));
+  fl.rotation.x=-Math.PI/2;fl.position.y=0.001;scene.add(fl);
+}
+/* ceiling */
+const ceil=new THREE.Mesh(new THREE.PlaneGeometry(12,10),mat(0xfbfaf7,{side:THREE.DoubleSide}));
+ceil.rotation.x=Math.PI/2;ceil.position.set(6,H,5);scene.add(ceil);
+for(const r of D.rooms){const b=bb(r.poly);const l=new THREE.Mesh(new THREE.CircleGeometry(0.22,24),new THREE.MeshBasicMaterial({color:0xfff6d8}));l.rotation.x=Math.PI/2;l.position.set(m((b.x1+b.x2)/2),H-0.01,m((b.y1+b.y2)/2));scene.add(l);}
+
+/* ---------- walls from rooms ---------- */
+const lines={};
+for(const r of D.rooms){const p=r.poly;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];
+  const k=a[1]===b[1]?'h'+a[1]:'v'+a[0];const iv=a[1]===b[1]?[Math.min(a[0],b[0]),Math.max(a[0],b[0])]:[Math.min(a[1],b[1]),Math.max(a[1],b[1])];
+  (lines[k]=lines[k]||[]).push({iv,room:r.id});}}
+const segs=[];
+for(const k in lines){const L=lines[k];const pts=[...new Set(L.flatMap(e=>e.iv))].sort((a,b)=>a-b);
+  for(let i=0;i<pts.length-1;i++){const mid=(pts[i]+pts[i+1])/2;const cov=L.filter(e=>e.iv[0]<mid&&mid<e.iv[1]);
+    if(!cov.length)continue;segs.push({ax:k[0],c:+k.slice(1),a:pts[i],b:pts[i+1],t:cov.length>1?100:200,rooms:cov.map(e=>e.room)});}}
+/* gaps */
+const gaps=[];
+for(const o of D.ops){const s=segs.find(s=>s.ax==='h'?(s.c===o.y&&s.a<=o.x&&o.x<=s.b):(s.c===o.x&&s.a<=o.y&&o.y<=s.b));if(!s)continue;
+  const ctr=s.ax==='h'?o.x:o.y;gaps.push({ax:s.ax,c:s.c,a:ctr-o.w/2,b:ctr+o.w/2,kind:o.kind});}
+for(const o of D.opens){const sh=segs.filter(s=>s.rooms.includes(o.a)&&s.rooms.includes(o.b));if(!sh.length)continue;
+  const a=Math.min(...sh.map(s=>s.a)),b=Math.max(...sh.map(s=>s.b)),ctr=(a+b)/2;gaps.push({ax:sh[0].ax,c:sh[0].c,a:ctr-o.w/2,b:ctr+o.w/2,kind:'open'});}
+const colliders=[];
+const wallM=mat(0xf0ebe2),sillM=mat(0xe9e3d6),glassM=new THREE.MeshStandardMaterial({color:0xa9d4ea,transparent:true,opacity:.28,roughness:.1});
+function slab(ax,c,a,b,t,y1,y2,material,solid){
+  const ht=m(t)/2;let r;
+  if(ax==='h')r=[m(a),m(c)-ht,m(b),m(c)+ht];else r=[m(c)-ht,m(a),m(c)+ht,m(b)];
+  box(r[0],r[1],r[2],r[3],y1,y2,material);if(solid)colliders.push(r);
+}
+for(const s of segs){
+  const gs=gaps.filter(g=>g.ax===s.ax&&g.c===s.c&&g.b>s.a&&g.a<s.b).sort((x,y)=>x.a-y.a);
+  let cur=s.a,start=true;
+  const piece=(a,b,extA,extB)=>{if(b-a<1)return;slab(s.ax,s.c,a-(extA?s.t/2:0),b+(extB?s.t/2:0),s.t,0,H,wallM,true);};
+  for(const g of gs){piece(cur,g.a,start,false);start=false;
+    const a=Math.max(g.a,s.a),b=Math.min(g.b,s.b);
+    if(g.kind==='window'){slab(s.ax,s.c,a,b,s.t,0,0.9,sillM,true);slab(s.ax,s.c,a,b,s.t,2.1,H,wallM,false);slab(s.ax,s.c,a,b,20,0.9,2.1,glassM,true);}
+    else if(g.kind==='door')slab(s.ax,s.c,a,b,s.t,2.1,H,wallM,false);
+    cur=g.b;}
+  piece(cur,s.b,start,true);
+}
+/* balcony */
+const B=D.balcony;
+box(m(B.x),m(B.y)-0.1,m(B.x+B.w),m(B.y+B.h),-0.02,0.02,mat(0xcfc8bb));
+const railM=mat(0x6d7a82,{metalness:.4,roughness:.5});
+[[B.x,B.y+B.h,B.x+B.w,B.y+B.h],[B.x,B.y,B.x,B.y+B.h],[B.x+B.w,B.y,B.x+B.w,B.y+B.h]].forEach(([x1,y1,x2,y2])=>{
+  const r=[m(Math.min(x1,x2))-0.03,m(Math.min(y1,y2))-0.03,m(Math.max(x1,x2))+0.03,m(Math.max(y1,y2))+0.03];
+  box(r[0],r[1],r[2],r[3],1.0,1.05,railM);box(r[0],r[1],r[2],r[3],0,0.12,railM);colliders.push(r);
+  const n=Math.round(Math.hypot(x2-x1,y2-y1)/150);for(let i=0;i<=n;i++){const x=m(x1+(x2-x1)*i/n),z=m(y1+(y2-y1)*i/n);box(x-.012,z-.012,x+.012,z+.012,0,1,railM);}
+});
+/* yard fence keeps the player near the house */
+colliders.push([-6,-6,-5.8,18],[17.8,-6,18,18],[-6,-6,18,-5.8],[-6,17.8,18,18]);
+
+/* ---------- furniture ---------- */
+const F={
+ bed:[0.5,0xf1ece2],double_bed:[0.5,0xf1ece2],wardrobe:[2.1,0xb08a5f],fridge:[1.8,0xdfe3e6],counter:[0.9,0xece6da],kitchen_sink:[0.9,0xece6da],stove:[0.9,0x4a4f55],
+ shower:[2.0,null],wc:[0.75,0xffffff],basin:[0.85,0xffffff],washer:[0.85,0xf4f4f4],shoe_cabinet:[1.0,0xb08a5f],dining_table:[0.75,0x8a6a48],sofa:[0.8,0x5f7d8c],coffee_table:[0.42,0x8a6a48]};
+for(const f of D.furn){const [h,c]=F[f.c]||[0.8,0xcccccc];const x1=m(f.x),z1=m(f.y),x2=m(f.x+f.w),z2=m(f.y+f.h);
+  if(f.c==='shower'){box(x1,z1,x2,z2,0,0.05,mat(0xffffff));box(x1,z1,x2,z2,0.05,2.0,glassM);}
+  else if(f.c==='bed'||f.c==='double_bed'){box(x1,z1,x2,z2,0,0.32,mat(0x8a6a48));box(x1+.03,z1+.03,x2-.03,z2-.03,0.32,0.52,mat(c));
+    box(x1+.1,z1+.1,x2-.1,z2-.1,0.52,0.54,mat(0x9fb8c6));}
+  else if(f.c==='dining_table'){box(x1+.2,z1+.2,x2-.2,z2-.2,0.72,0.76,mat(c));box((x1+x2)/2-.05,(z1+z2)/2-.05,(x1+x2)/2+.05,(z1+z2)/2+.05,0,0.72,mat(c));}
+  else if(f.c==='sofa'){box(x1,z1,x2,z2,0,0.42,mat(c));const back=(x2-x1)<(z2-z1);if(back)box(x2-0.2,z1,x2,z2,0.42,0.8,mat(c));else box(x1,z1,x2,z1+0.2,0.42,0.8,mat(c));}
+  else{box(x1,z1,x2,z2,0,h,mat(c));if(f.c==='stove')box(x1+.1,z1+.1,x2-.1,z2-.1,h,h+.01,mat(0x222222));}
+  colliders.push([x1,z1,x2,z2]);}
+
+/* ---------- geometry helpers ---------- */
+const pip=(x,y,poly)=>{let s=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)s=!s;}return s;};
+const roomAt=(x,z)=>{const X=x*1000,Y=z*1000;for(const r of D.rooms)if(pip(X,Y,r.poly))return r.label;if(X>B.x&&X<B.x+B.w&&Y>B.y&&Y<B.y+B.h)return '阳台';return '室外';};
+const hitsFurn=(x,z,pad)=>D.furn.some(f=>x>m(f.x)-pad&&x<m(f.x+f.w)+pad&&z>m(f.y)-pad&&z<m(f.y+f.h)+pad);
+
+/* ---------- keys ---------- */
+const gold=new THREE.MeshStandardMaterial({color:0xe8a317,emissive:0x8a5a00,emissiveIntensity:.6,metalness:.8,roughness:.25});
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,214,110,.9)');gr.addColorStop(1,'rgba(255,214,110,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+function makeKey(){const k=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.07,0.025,12,24),gold);ring.position.y=0.11;k.add(ring);
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.2,10),gold);sh.position.y=-0.04;k.add(sh);
+  [[-0.1,0.05],[-0.06,0.035]].forEach(([y,w])=>{const t=new THREE.Mesh(new THREE.BoxGeometry(w,0.025,0.02),gold);t.position.set(w/2,y,0);k.add(t);});
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,depthWrite:false,transparent:true}));sp.scale.set(0.7,0.7,1);k.add(sp);
+  scene.add(k);return k;}
+let keys=[];
+function placeKeys(){
+  keys.forEach(k=>scene.remove(k.obj));keys=[];
+  const pool=D.rooms.filter(r=>r.uses!=='hall').sort(()=>Math.random()-.5);
+  for(const r of pool){if(keys.length>=NKEYS)break;const b=bb(r.poly);let x,z,ok=false;
+    for(let t=0;t<200&&!ok;t++){x=b.x1+400+Math.random()*(b.x2-b.x1-800);z=b.y1+400+Math.random()*(b.y2-b.y1-800);
+      ok=[[0,0],[400,0],[-400,0],[0,400],[0,-400]].every(([dx,dy])=>pip(x+dx,z+dy,r.poly))&&!hitsFurn(m(x),m(z),0.25)&&Math.hypot(x-4200,z-1300)>2000;}
+    if(!ok)continue;
+    const o=makeKey();o.position.set(m(x),0.75,m(z));keys.push({obj:o,room:r.label,got:false,x:m(x),z:m(z)});}
+}
+
+/* ---------- player ---------- */
+const P={x:4.2,z:1.3,yaw:Math.PI,pitch:0};
+function collide(){for(let it=0;it<3;it++)for(const [x1,z1,x2,z2] of colliders){
+  const cx=Math.max(x1,Math.min(P.x,x2)),cz=Math.max(z1,Math.min(P.z,z2));const dx=P.x-cx,dz=P.z-cz,d=Math.hypot(dx,dz);
+  if(d<R){if(d>1e-6){P.x=cx+dx/d*R;P.z=cz+dz/d*R;}else{ /* inside: push to nearest edge */
+    const o=[P.x-x1+R,x2-P.x+R,P.z-z1+R,z2-P.z+R],i=o.indexOf(Math.min(...o));if(i===0)P.x=x1-R;else if(i===1)P.x=x2+R;else if(i===2)P.z=z1-R;else P.z=z2+R;}}}}
+
+/* input */
+const keysDown={};
+addEventListener('keydown',e=>{keysDown[e.code]=true;if(e.code==='KeyH')doHint();if(e.code==='KeyT')toggleSky();if(e.code.startsWith('Arrow'))e.preventDefault();});
+addEventListener('keyup',e=>{keysDown[e.code]=false;});
+let locked=false;
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;});
+cv.addEventListener('click',()=>{if(!playing||isTouch)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}});
+document.addEventListener('mousemove',e=>{if(locked){look(e.movementX,e.movementY,0.0024);}});
+let drag=null;
+cv.addEventListener('mousedown',e=>{if(!locked)drag={x:e.clientX,y:e.clientY};});
+addEventListener('mouseup',()=>drag=null);
+addEventListener('mousemove',e=>{if(drag&&!locked){look(e.clientX-drag.x,e.clientY-drag.y,0.005);drag={x:e.clientX,y:e.clientY};}});
+function look(dx,dy,s){P.yaw-=dx*s;P.pitch=Math.max(-1.3,Math.min(1.3,P.pitch-dy*s));}
+/* touch */
+const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(isTouch)document.body.classList.add('touch');
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+let jv={x:0,y:0},jId=null,lId=null,lp=null;
+addEventListener('touchstart',e=>{if(!playing)return;for(const t of e.changedTouches){
+  if(t.clientX<innerWidth/2&&jId===null){jId=t.identifier;joyMove(t);}else if(lId===null&&t.target===cv){lId=t.identifier;lp={x:t.clientX,y:t.clientY};}}},{passive:true});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===jId)joyMove(t);else if(t.identifier===lId){look(t.clientX-lp.x,t.clientY-lp.y,0.006);lp={x:t.clientX,y:t.clientY};}}},{passive:true});
+const tEnd=e=>{for(const t of e.changedTouches){if(t.identifier===jId){jId=null;jv={x:0,y:0};knob.style.transform='';}if(t.identifier===lId)lId=null;}};
+addEventListener('touchend',tEnd);addEventListener('touchcancel',tEnd);
+function joyMove(t){const r=joy.getBoundingClientRect();let dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy),mx=45;if(d>mx){dx*=mx/d;dy*=mx/d;}
+  jv={x:dx/mx,y:dy/mx};knob.style.transform=`translate(${dx}px,${dy}px)`;}
+
+/* ---------- minimap ---------- */
+const mp=document.getElementById('map'),mg=mp.getContext('2d');
+const MS=mp.width/12600, MO=300;
+let hintUntil=0;
+function drawMap(now){
+  mg.clearRect(0,0,mp.width,mp.height);
+  const X=v=>(v+MO)*MS,Y=v=>(v+MO)*MS;
+  mg.fillStyle='#e7e2d6';mg.fillRect(X(B.x),Y(B.y),B.w*MS,B.h*MS);
+  for(const r of D.rooms){mg.beginPath();r.poly.forEach((p,i)=>i?mg.lineTo(X(p[0]),Y(p[1])):mg.moveTo(X(p[0]),Y(p[1])));mg.closePath();
+    mg.fillStyle=r.label===curRoom?'#fbe7b5':'#fffdf8';mg.fill();mg.strokeStyle='#1d2a33';mg.lineWidth=2;mg.stroke();
+    const b=bb(r.poly);mg.fillStyle='#5c6770';mg.font='bold 17px sans-serif';mg.textAlign='center';mg.textBaseline='middle';mg.fillText(r.label,X((b.x1+b.x2)/2),Y((b.y1+b.y2)/2));}
+  for(const g of gaps){if(g.kind==='window')continue;mg.strokeStyle=g.kind==='open'?'#fffdf8':'#e8a317';mg.lineWidth=5;mg.beginPath();
+    if(g.ax==='h'){mg.moveTo(X(g.a),Y(g.c));mg.lineTo(X(g.b),Y(g.c));}else{mg.moveTo(X(g.c),Y(g.a));mg.lineTo(X(g.c),Y(g.b));}mg.stroke();}
+  if(now<hintUntil)for(const k of keys)if(!k.got){mg.fillStyle='#e8a317';mg.beginPath();mg.arc(X(k.x*1000),Y(k.z*1000),9+3*Math.sin(now/120),0,7);mg.fill();}
+  const px=X(P.x*1000),py=Y(P.z*1000);mg.save();mg.translate(px,py);mg.rotate(-P.yaw+Math.PI);
+  mg.fillStyle='#c0392b';mg.beginPath();mg.moveTo(0,14);mg.lineTo(9,-8);mg.lineTo(0,-3);mg.lineTo(-9,-8);mg.closePath();mg.fill();mg.restore();
+}
+
+/* ---------- game state ---------- */
+let playing=false,tLeft=TOTAL,got=0,curRoom='玄关',last=performance.now();
+const $=id=>document.getElementById(id);
+let best=null;try{best=+localStorage.getItem('houseKeysBest')||null;}catch(e){}
+function showBest(){$('best').textContent=best?`最佳纪录：${best.toFixed(1)} 秒`:'';}
+showBest();
+function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1200);}
+function start(){P.x=4.2;P.z=1.3;P.yaw=Math.PI;P.pitch=0;tLeft=TOTAL;got=0;placeKeys();$('kc').textContent=`0/${keys.length}`;
+  $('start').classList.add('hide');$('end').classList.add('hide');playing=true;last=performance.now();
+  if(!isTouch){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
+function finish(win){playing=false;try{document.exitPointerLock();}catch(e){}
+  const used=TOTAL-tLeft;
+  if(win){if(!best||used<best){best=used;try{localStorage.setItem('houseKeysBest',String(best));}catch(e){}}
+    $('endT').textContent='全部找到！';$('endS').textContent=`用时 ${used.toFixed(1)} 秒 · 最佳 ${best.toFixed(1)} 秒`;}
+  else{$('endT').textContent='时间到';$('endS').textContent=`找到 ${got}/${keys.length} 把，还差的在：${keys.filter(k=>!k.got).map(k=>k.room).join('、')}`;}
+  $('end').classList.remove('hide');showBest();}
+$('go').onclick=start;$('again').onclick=start;
+function doHint(){if(!playing)return;tLeft=Math.max(1,tLeft-10);hintUntil=performance.now()+3500;toast('看小地图上的金点');}
+function toggleSky(){dusk=!dusk;setSky();}
+$('hint').onclick=doHint;
+$('sky').onclick=toggleSky;
+
+/* ---------- loop ---------- */
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(playing){
+    let f=0,s=0;
+    if(keysDown.KeyW||keysDown.ArrowUp)f+=1;if(keysDown.KeyS||keysDown.ArrowDown)f-=1;
+    if(keysDown.KeyD)s+=1;if(keysDown.KeyA)s-=1;
+    if(keysDown.ArrowLeft)P.yaw+=1.8*dt;if(keysDown.ArrowRight)P.yaw-=1.8*dt;
+    f-=jv.y;s+=jv.x;
+    const len=Math.hypot(f,s);if(len>1){f/=len;s/=len;}
+    const sp=(keysDown.ShiftLeft||keysDown.ShiftRight?3.2:1.9)*dt;
+    const sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
+    P.x+=(-sy*f+cy*s)*sp;P.z+=(-cy*f-sy*s)*sp;collide();
+    tLeft-=dt;
+    for(const k of keys)if(!k.got&&Math.hypot(k.x-P.x,k.z-P.z)<0.75){k.got=true;scene.remove(k.obj);got++;$('kc').textContent=`${got}/${keys.length}`;toast(`在${k.room}找到钥匙！`);}
+    if(got===keys.length&&keys.length)finish(true);else if(tLeft<=0){tLeft=0;finish(false);}
+    $('tm').textContent=Math.ceil(tLeft);$('tchip').classList.toggle('warn',tLeft<30);
+    const r=roomAt(P.x,P.z);if(r!==curRoom){curRoom=r;$('room').textContent=r;}
+  }
+  for(const k of keys){k.obj.rotation.y=now/600;k.obj.position.y=0.8+Math.sin(now/400+k.x)*0.06;}
+  cam.position.set(P.x,EYE+(playing?Math.sin(now/160)*0.012*(Math.abs(jv.y)+(keysDown.KeyW?1:0)):0),P.z);
+  cam.rotation.set(P.pitch,P.yaw,0);
+  ren.render(scene,cam);drawMap(now);
+  requestAnimationFrame(frame);
+}
+placeKeys();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
