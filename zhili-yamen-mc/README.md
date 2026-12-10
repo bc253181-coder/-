@@ -21,6 +21,17 @@ Every hall is drawn from real construction parts rather than plain blocks:
 
 Rebuild: `python3 xl/plan.py <arnis binary> <output dir>` (Arnis built as below). `ARNIS_STREAM_TO_DISK=0` is set by the script: Arnis otherwise flushes Java regions before the extra blocks are stamped (Bedrock is not affected).
 
+## Night (`直隶总督署 XL 夜景.mcworld`)
+
+The same build as the XL world, locked at early night (time 14500, daylight cycle off). Both XL worlds have:
+
+- every 宫灯 lit (a shroomlight core inside red stained glass), under the eaves and down the middle of every hall;
+- window paper made of white stained glass, so lamplight inside the halls shows through the lattice;
+- 277 stone lanterns (石灯) along the axis walk, the lanes, the side-court paths, the street and in the gardens;
+- lanterns in the garden pavilions.
+
+Night previews (`preview-xl/8-10`) come from a block-light simulation (light level 15 at each source, minus one per block, as in Minecraft), not from the game.
+
 ## The small version
 
 

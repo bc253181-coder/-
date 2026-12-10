@@ -31,7 +31,7 @@ WALL_LOW, WALL_UP, WALL_CAP = 'deepslate_bricks', 'stone_bricks', 'smooth_stone'
 STONE, STONE_ST, STONE_SL = 'smooth_stone', 'stone_brick_stairs', 'smooth_stone_slab'
 COLUMN, RED = 'red_concrete', 'red_concrete'
 BLUE, GREEN, WHITE, GOLD = 'blue_concrete', 'cyan_concrete', 'white_concrete', 'gold_block'
-FRAME, PAPER = 'crimson_planks', 'white_terracotta'
+FRAME, PAPER = 'crimson_planks', 'white_stained_glass'   # paper lets lamplight through
 WOOD = 'dark_oak_planks'
 
 # ---------------------------------------------------------------------------
@@ -210,7 +210,10 @@ def lantern(F, u, ytop, v, big=True):
     if big:
         for du, dv in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
             F.put(u + du, y - 1, v + dv, 'air'); F.put(u + du, y - 3, v + dv, 'air')
-        F.put(u, y - 2, v, 'glowstone')
+        F.fill(u - 1, y - 2, v - 1, u + 1, y - 2, v + 1, 'red_stained_glass')   # lit silk
+        F.put(u, y - 2, v, 'shroomlight')
+    else:
+        F.put(u, y - 2, v, 'shroomlight')
     F.fill(u - r, y - 4, v - r, u + r, y - 4, v + r, GOLD)
     F.put(u, y - 5, v, 'red_wool')
     F.put(u, y - 6, v, 'chain')
@@ -546,6 +549,11 @@ def hall(front, cx, line, bays, D, H, pb, porch, eave=9, back='wall', facade='do
             if abs(i - mid) == 1 or (lanterns > 2 and abs(i - mid) == 2):
                 uu = (us[i] + us[i + 1]) // 2
                 lantern(F, uu, yc - 3, D - max(1, porch // 2) if porch else D + 2)
+    # 宫灯 inside, down the middle of the hall
+    vin = (D - porch) // 2 + 6 if porch else D // 2
+    for i in range(len(bays)):
+        if i == mid and throne: continue
+        lantern(F, (us[i] + us[i + 1]) // 2, yceil - 1, vin)
     if throne:
         throne_set(F, cmid, y1, 3, bays[mid] + 8, H)
     if mid_screen:

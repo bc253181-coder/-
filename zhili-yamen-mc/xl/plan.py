@@ -238,6 +238,68 @@ for side, (x1, x2) in enumerate(((OUT_W + 2, CW - 16), (CE + 16, OUT_E - 2))):
         kind = 'garden' if (side == 0 and i == 1) or (side == 1 and i == 3) else 'house'
         court(x1, x2, z1, z2, kind, seed=side * 10 + i)
 
+# ---------------------------------------------------------------- night lights
+def free(x1, z1, x2, z2, y2=9):
+    for x in range(x1, x2 + 1):
+        for z in range(z1, z2 + 1):
+            if get(x, 0, z) in (None, 'water') or str(get(x, 0, z)).startswith('water'): return False
+            for y in range(1, y2 + 1):
+                b = get(x, y, z)
+                if b is not None and b not in FLOWERS and b not in ('short_grass', 'fern'): return False
+    return True
+
+def stone_lamp(x, z):
+    """石灯: a stone lantern with a glowing chamber; only where there is room."""
+    if not free(x - 2, z - 2, x + 2, z + 2): return False
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            for y in range(1, 9): B.pop((x + dx, y, z + dz), None)
+    fill(x - 1, 1, z - 1, x + 1, 1, z + 1, 'stone_bricks')
+    fill(x, 2, z, x, 3, z, 'stone_brick_wall')
+    fill(x - 1, 4, z - 1, x + 1, 4, z + 1, 'smooth_stone_slab[type=top]')
+    for dx, dz in ((-1, -1), (1, -1), (-1, 1), (1, 1)): put(x + dx, 5, z + dz, 'stone_brick_wall')
+    put(x, 5, z, 'shroomlight')
+    fill(x - 1, 6, z - 1, x + 1, 6, z + 1, 'deepslate_tile_slab[type=bottom]')
+    put(x, 6, z, 'deepslate_tiles'); put(x, 7, z, 'stone_brick_wall')
+    return True
+
+def hang(cx, cz, ytop):
+    lantern(Frame('south', 0, 0), cx, ytop, cz)
+
+n_lamps = 0
+for z in range(200, 1041, 22):                              # along the axis walk
+    for x in (AX - 13, AX + 13):
+        n_lamps += stone_lamp(x, z)
+for z in range(40, 1010, 36):                               # down the lanes (更道)
+    for x in (CW - 7, CE + 7):
+        n_lamps += stone_lamp(x, z)
+for side, (x1, x2) in enumerate(((OUT_W + 2, CW - 16), (CE + 16, OUT_E - 2))):
+    cx = (x1 + x2) // 2
+    for z in range(OUT_N + 10, 1018, 18):                   # the paths of the side courts
+        for x in (cx - 7, cx + 7):
+            n_lamps += stone_lamp(x, z)
+for x in range(AX - 110, AX + 111, 22):                    # the street in front of the gate
+    for z in (1052, 1106):
+        n_lamps += stone_lamp(x, z)
+for x, z in ((AX - 16, 1060), (AX + 16, 1060), (AX - 16, 1072), (AX + 16, 1072), (AX - 50, 1070), (AX + 50, 1070),
+             (AX - 16, 1090), (AX + 16, 1090), (AX - 90, 1060), (AX + 90, 1060)):
+    n_lamps += stone_lamp(x, z)
+lr = random.Random(77)
+def scatter(x1, z1, x2, z2, n):
+    global n_lamps
+    for _ in range(n * 30):
+        if n <= 0: break
+        x, z = lr.randint(x1, x2), lr.randint(z1, z2)
+        if get(x, 0, z) == 'grass_block' and stone_lamp(x, z): n -= 1; n_lamps += 1
+scatter(CW + 6, OUT_N + 10, CE - 6, 192, 28)                # the rear garden
+scatter(OUT_W + 6, 216, CW - 22, 406, 10)                   # the west garden court
+scatter(CE + 22, 616, OUT_E - 6, 806, 10)                   # the east garden court
+# lanterns in the pavilions
+hang(AX, 150, 18); hang(475, 130, 15)
+hang(CW - 16 - 36, 410 - 40, 15)                            # west garden court pavilion (x2 - 36, z2 - 40)
+hang(OUT_E - 2 - 36, 810 - 40, 15)
+print('stone lamps:', n_lamps, file=sys.stderr)
+
 # ---------------------------------------------------------------- output
 def write_blocks(path):
     with open(path, 'w') as f:
@@ -270,14 +332,34 @@ def main():
                        check=True, env=dict(os.environ, ARNIS_EXTRA_BLOCKS=extra, ARNIS_STREAM_TO_DISK='0'))
     gen = os.path.join(work, 'gen-bedrock')
     src = next(os.path.join(gen, n) for n in os.listdir(gen) if n.endswith('.mcworld'))
-    dst = os.path.join(out, '直隶总督署 XL.mcworld')
-    with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zo:
-        for item in zi.infolist():
-            data = zi.read(item.filename)
-            if item.filename == 'levelname.txt':
-                data = '直隶总督署 Zhili Governor-General\'s Office (XL)'.encode('utf-8')
-            zo.writestr(item, data)
-    print('wrote', dst, os.path.getsize(dst), 'bytes')
+    for fname, title, night in (('直隶总督署 XL.mcworld', "直隶总督署 Zhili Governor-General's Office (XL)", False),
+                                ('直隶总督署 XL 夜景.mcworld', '直隶总督署 夜景 Zhili Yamen at Night', True)):
+        dst = os.path.join(out, fname)
+        with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zo:
+            for item in zi.infolist():
+                data = zi.read(item.filename)
+                if item.filename == 'levelname.txt':
+                    data = title.encode('utf-8')
+                if item.filename.split('/')[-1] in ('level.dat', 'level.dat_old'):
+                    data = level_dat(data, title, night)
+                zo.writestr(item, data)
+        print('wrote', dst, os.path.getsize(dst), 'bytes')
+
+def level_dat(data, title, night):
+    """Patch Bedrock's level.dat in place (8-byte header, little-endian NBT): the name, and for
+    the night world the time (14500, early night) with the daylight cycle off."""
+    import struct
+    def tag(t, name): return bytes([t]) + struct.pack('<H', len(name)) + name.encode()
+    if night:
+        k = data.index(tag(4, 'Time')) + 7
+        data = data[:k] + struct.pack('<q', 14500) + data[k + 8:]
+        k = data.index(tag(1, 'dodaylightcycle')) + 18
+        data = data[:k] + b'\x00' + data[k + 1:]
+    k = data.index(tag(8, 'LevelName')); j = k + 12
+    n = struct.unpack('<H', data[j:j + 2])[0]
+    nb = title.encode()
+    data = data[:j] + struct.pack('<H', len(nb)) + nb + data[j + 2 + n:]
+    return data[:4] + struct.pack('<i', len(data) - 8) + data[8:]
 
 if __name__ == '__main__':
     main()
