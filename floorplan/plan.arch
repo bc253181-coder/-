@@ -1,0 +1,83 @@
+plan "三室两厅两卫 120㎡" {
+  units mm
+  grid 50
+  north up
+  paper A3 portrait
+  scale 1:50
+  dims auto all
+  schedule rooms
+  legend
+
+  # 北侧：厨房 / 玄关 / 公卫 / 次卧2 / 储藏
+  room id=kitchen  at (0,0)       size 3000x3600 label "厨房"   uses kitchen
+  room id=entry    at (3000,0)    size 2400x3600 label "玄关"   uses entry
+  room id=bath2    at (5400,0)    size 2000x3600 label "公卫"   uses bath
+  room id=bed3     at (7400,0)    size 3400x3600 label "次卧2"  uses bedroom
+  room id=store    at (10800,0)   size 1200x3600 label "储藏"   uses storage
+  # 中间：餐厅 + 走廊
+  room id=dining   at (0,3600)    size 5400x2400 label "餐厅"   uses dining
+  room id=hall     at (5400,3600) size 6600x1200 label "走廊"   uses hall
+  # 南侧：客厅 / 次卧1 / 主卧 + 主卫
+  room id=living   at (0,6000)    size 5400x4000 label "客厅"   uses living
+  room id=bed2     at (5400,4800) size 3200x5200 label "次卧1"  uses bedroom
+  room id=master polygon (8600,4800) (10200,4800) (10200,7000) (12000,7000) (12000,10000) (8600,10000) label "主卧" uses bedroom
+  room id=bath1    at (10200,4800) size 1800x2200 label "主卫"   uses bath
+
+  walls from rooms exterior 200 partition 100 {
+    open between entry and dining
+    open between dining and living width 4000
+    open between dining and hall
+  }
+
+  # 入户门（北）
+  door on entry.top at center width 1000 swing inward
+  # 室内门
+  door sliding between kitchen and dining at 1500 from start width 1400
+  door between hall and bath2  at 1000 from start width 800 swing into bath2
+  door between hall and bed3   at 800 from start width 900 swing into bed3
+  door between hall and store  at 600 from start width 800 swing into store
+  door between hall and bed2   at 2500 from start width 900 swing into bed2
+  door between hall and master at 800 from start width 900 swing into master
+  door between master and bath1 at 1500 from bath1.top width 800 swing into bath1
+
+  # 窗
+  window on kitchen.top width 1500
+  window on kitchen.left at 2400 from start width 900
+  window on bath2.top width 800
+  window on bed3.top width 1800
+  window on store.top width 600
+  window on dining.left width 1500
+  window on living.left width 1800
+  window on bed2.bottom width 1800
+  window on master.bottom width 2000
+  window on master.right width 1500
+  window on bath1.right width 800
+
+  # 南向阳台（客厅推拉门）
+  door glazed_sliding on living.bottom at center width 3000
+  outdoor balcony at (0,10100) size 5400x1500 label "阳台"
+
+  # 收纳与洗衣
+  furniture kitchen_sink in kitchen anchor top flush
+  furniture stove in kitchen anchor right flush
+  furniture fridge in kitchen anchor top-left flush
+  furniture counter in kitchen anchor top-right flush
+  furniture shower in bath1 anchor top-right flush size 900x900
+  furniture basin in bath1 anchor top-left flush
+  furniture wc in bath1 anchor bottom-right flush inset 250
+  furniture shoe_cabinet in entry anchor left flush
+  furniture washer in bath2 anchor top-right flush
+  furniture wc in bath2 anchor left flush
+  furniture basin in bath2 anchor right flush
+  furniture shower in bath2 anchor top-left flush size 900x900
+  furniture double_bed in master anchor bottom flush
+  furniture wardrobe in master anchor left flush
+  furniture bed in bed2 anchor bottom flush
+  furniture wardrobe in bed2 anchor left flush
+  furniture bed in bed3 anchor top flush
+  furniture wardrobe in bed3 anchor right flush
+  furniture dining_table in dining anchor center size 1400x1300 rotate 0
+  furniture sofa in living anchor right flush size 900x2000 rotate 90
+  furniture coffee_table in living anchor right flush inset 1300 size 600x1000 rotate 90
+  title { project "三室两厅两卫 120㎡" }
+}
