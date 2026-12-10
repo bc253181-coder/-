@@ -1,0 +1,87 @@
+diff --git a/src/data_processing.rs b/src/data_processing.rs
+index 750829b..1874664 100644
+--- a/src/data_processing.rs
++++ b/src/data_processing.rs
+@@ -3513,6 +3513,8 @@ pub fn generate_world_with_options(
+         }
+     }
+ 
++    crate::extra_blocks::apply(&mut editor);
++    println!("  XZ bbox: {:?}", xzbbox);
+     // Save world, which a Bedrock archive can leave beside the path asked for.
+     let output_path = match editor.save() {
+         Ok(written) => written,
+diff --git a/src/main.rs b/src/main.rs
+index 8427e63..79e7139 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -21,6 +21,7 @@ mod colors;
+ mod coordinate_system;
+ mod data_plan;
+ mod data_processing;
++mod extra_blocks;
+ mod datapack;
+ mod decals;
+ mod deferred_placement;
+diff --git a/src/extra_blocks.rs b/src/extra_blocks.rs
+new file mode 100644
+index 0000000..f4b05f4
+--- /dev/null
++++ b/src/extra_blocks.rs
+@@ -0,0 +1,56 @@
++//! Local patch: stamp hand-placed blocks from a text file (env ARNIS_EXTRA_BLOCKS).
++//! Each line: `x y z block_name[prop=value,...]`, y an offset from ground level.
++//! Lines starting with `#` are ignored. Placed blocks replace whatever is there.
++use crate::block_definitions::{Block, BlockWithProperties};
++use crate::world_editor::WorldEditor;
++use fastnbt::Value;
++use std::collections::HashMap;
++use std::sync::Arc;
++
++fn lookup() -> HashMap<String, Block> {
++    let mut m = HashMap::new();
++    for id in 0u16..4096 {
++        let b = Block::from_raw_id(id);
++        if let Some(n) = b.try_name() {
++            m.entry(n.to_string()).or_insert(b);
++        }
++    }
++    m
++}
++
++fn props(spec: &str) -> Option<Arc<Value>> {
++    let s = spec.find('[')?;
++    let e = spec.rfind(']')?;
++    let mut p: HashMap<String, Value> = HashMap::new();
++    for kv in spec[s + 1..e].split(',') {
++        if let Some((k, v)) = kv.split_once('=') {
++            p.insert(k.trim().to_string(), Value::String(v.trim().to_string()));
++        }
++    }
++    if p.is_empty() { None } else { Some(Arc::new(Value::Compound(p))) }
++}
++
++pub fn apply(editor: &mut WorldEditor<'_>) {
++    let Ok(path) = std::env::var("ARNIS_EXTRA_BLOCKS") else { return };
++    let Ok(text) = std::fs::read_to_string(&path) else {
++        eprintln!("extra blocks: cannot read {path}");
++        return;
++    };
++    let names = lookup();
++    let (mut ok, mut unknown) = (0usize, 0usize);
++    let any: &[Block] = &[];
++    for line in text.lines() {
++        let line = line.trim();
++        if line.is_empty() || line.starts_with('#') { continue; }
++        let mut it = line.split_whitespace();
++        let (Some(x), Some(y), Some(z), Some(spec)) = (it.next(), it.next(), it.next(), it.next()) else { continue };
++        let (Ok(x), Ok(y), Ok(z)) = (x.parse::<i32>(), y.parse::<i32>(), z.parse::<i32>()) else { continue };
++        let base = spec.split('[').next().unwrap_or(spec);
++        let Some(&block) = names.get(base) else { unknown += 1; continue };
++        let abs_y = editor.get_absolute_y(x, y, z);
++        editor.set_block_with_properties_absolute(
++            BlockWithProperties { block, properties: props(spec) }, x, abs_y, z, None, Some(any));
++        ok += 1;
++    }
++    println!("  Extra blocks: placed {ok}, unknown names {unknown}");
++}
