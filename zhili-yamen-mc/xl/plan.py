@@ -43,6 +43,11 @@ for z in range(OUT_N + 180, 1112):
         if abs(x - AX) == 9: put(x, 1, z, 'smooth_stone_slab[type=bottom]')
 
 # ---------------------------------------------------------------- walls
+WALLS = []
+_wall = wall
+def wall(x1, z1, x2, z2, h=16, gaps=(), red=False):
+    WALLS.append((x1, z1, x2, z2, h)); _wall(x1, z1, x2, z2, h, gaps, red)
+
 wall(OUT_W, OUT_N, OUT_E, OUT_N, 18)
 wall(OUT_W, OUT_N, OUT_W, OUT_S, 18)
 wall(OUT_E, OUT_N, OUT_E, OUT_S, 18)
@@ -86,8 +91,6 @@ def yuanmen(x, z1, z2, H=30):
     for z in range(z1 + 2, z2 - 1):
         if (z - z1) % 3 == 0:
             put(x - 1, H - 1, z, 'spruce_stairs[facing=east,half=top]'); put(x + 1, H - 1, z, 'spruce_stairs[facing=west,half=top]')
-    plaque(Frame('west', 0, 0), (z1 + z2) // 2, H - 9, -(x - 1), '辕门', px=10, field='blue_concrete')
-    plaque(Frame('east', 0, 0), -((z1 + z2) // 2), H - 9, x + 1, '辕门', px=10, field='blue_concrete')
 yuanmen(AX - 170, 1052, 1106)
 yuanmen(AX + 170, 1052, 1106)
 for x in range(30, W - 20, 26):                      # street lamps
@@ -116,22 +119,22 @@ for x in (AX - 100, AX + 100):
     tree(x, 990, 'cypress')
 
 # ---------------------------------------------------------------- 2. 仪门 and its 角门
-gate_hall('south', AX, 930, [24, 32, 24], 20, 22, 3, '威抚畿疆', px=12)
+gate_hall('south', AX, 930, [24, 32, 24], 20, 22, 3, None, px=12)
 wall(CW + 2, 920, AX - 42, 920, 16, gaps=[(AX - 109, AX - 91)])
 wall(AX + 42, 920, CE - 2, 920, 16, gaps=[(AX + 91, AX + 109)])
 flower_gate('south', AX - 100, 924, w=20, H=15)
 flower_gate('south', AX + 100, 924, w=20, H=15)
 
 # ---------------------------------------------------------------- 3. 大堂院: 戒石坊, 六科房, old cypresses
-archway(AX, 822, mid=38, side=24, hm=38, hs=30, text='公生明', back_text='尔俸尔禄', px=12)
+archway(AX, 822, mid=38, side=24, hm=38, hs=30, text='公生明', back_text=None, px=12)
 hall('east', 830, 300, [16] * 7, 28, 18, 2, 7, eave=7, plaque_text=None, lanterns=2)
 hall('west', 830, 500, [16] * 7, 28, 18, 2, 7, eave=7, plaque_text=None, lanterns=2)
 for z in (790, 862):
     tree(AX - 46, z, 'cypress', 34); tree(AX + 46, z, 'cypress', 34)
 for x in (AX - 24, AX + 24):                         # bronze vats
     for z in (770, 892):
-        fill(x - 1, 1, z - 1, x + 1, 1, z + 1, 'smooth_stone'); put(x, 2, z, 'cauldron')
-        put(x - 1, 2, z, 'cauldron'); put(x + 1, 2, z, 'cauldron')
+        fill(x - 1, 1, z - 1, x + 1, 1, z + 1, 'smooth_stone'); put(x, 2, z, 'water_cauldron')
+        put(x - 1, 2, z, 'water_cauldron'); put(x + 1, 2, z, 'water_cauldron')
 
 # ---------------------------------------------------------------- 4. 大堂
 F, R, _ = hall('south', AX, 718, [20, 22, 28, 22, 20], 48, 28, 6, 12, eave=10, apron=22, rail=True,
@@ -139,7 +142,8 @@ F, R, _ = hall('south', AX, 718, [20, 22, 28, 22, 20], 48, 28, 6, 12, eave=10, a
 # 肃静 / 回避 boards and weapon racks inside, either side of the dais
 for u, txt in ((26, '肃静'), (34, '回避'), (78, '回避'), (86, '肃静')):
     F.fill(u, 7, 22, u, 12, 22, WOOD)
-    plaque(F, u, 25, 22, txt, px=8, field=RED, ink='black_concrete', frame=GOLD, outer=WOOD, vertical=True)
+    F.fill(u - 3, 12, 22, u + 3, 25, 22, GOLD); F.fill(u - 2, 13, 22, u + 2, 24, 22, RED)     # 执事牌, plain
+    F.fill(u - 3, 12, 21, u + 3, 25, 21, WOOD)
 for u in range(20, 30, 2):
     F.fill(u, 7, 30, u, 16, 30, 'dark_oak_fence'); F.put(u, 17, 30, 'iron_bars')
 for u in range(82, 92, 2):
@@ -148,8 +152,8 @@ wall(CW + 2, 694, AX - 58, 694, 16)
 wall(AX + 58, 694, CE - 2, 694, 16)
 
 # ---------------------------------------------------------------- 5. 二堂院 and 二堂 (退思堂)
-hall('east', 616, 296, [16, 20, 16], 26, 18, 2, 7, eave=7, plaque_text='议事厅', plaque_px=9, lanterns=2)
-hall('west', 616, 504, [16, 20, 16], 26, 18, 2, 7, eave=7, plaque_text='启事厅', plaque_px=9, lanterns=2)
+hall('east', 616, 296, [16, 20, 16], 26, 18, 2, 7, eave=7, plaque_text=None, lanterns=2)
+hall('west', 616, 504, [16, 20, 16], 26, 18, 2, 7, eave=7, plaque_text=None, lanterns=2)
 for z in (600, 640):
     tree(AX - 40, z, 'locust')
     tree(AX + 40, z, 'locust')
@@ -189,7 +193,7 @@ pond(430, 30, 520, 100, seed=2)
 bridge([(292, 92), (312, 92), (312, 70), (336, 70), (336, 104), (370, 104)])
 pavilion(AX, 150, r=9, H=15)
 pavilion(475, 130, r=7, H=12, eight=True)
-hall('north', 331, 132, [12, 16, 12], 18, 15, 1, 5, eave=6, plaque_text='水榭', plaque_px=9, lanterns=2,
+hall('north', 331, 132, [12, 16, 12], 18, 15, 1, 5, eave=6, plaque_text=None, lanterns=2,
      skirt=3)                                                  # waterside hall facing the pond
 rockery(300, 170, 14, 10, 18, seed=3); rockery(510, 60, 9, 8, 14, seed=4)
 for (x, z) in ((280, 30), (520, 160), (380, 30), (440, 175), (285, 186), (520, 186)):
@@ -227,7 +231,7 @@ def court(x1, x2, z1, z2, kind='house', seed=0):
     hall('west', zc, x2 - 34, [14, 16, 14], 22, 15, 2, 6, eave=6, lanterns=0)
     tree(cx - 24, z2 - 22, 'locust'); tree(cx + 24, z2 - 22, r.choice(['locust', 'cypress']))
     for x in (cx - 8, cx + 8):
-        fill(x - 1, 1, z1 + 68, x + 1, 1, z1 + 70, 'smooth_stone'); put(x, 2, z1 + 69, 'cauldron')
+        fill(x - 1, 1, z1 + 68, x + 1, 1, z1 + 70, 'smooth_stone'); put(x, 2, z1 + 69, 'water_cauldron')
     for z in range(z1 + 62, z2):
         for x in range(cx - 3, cx + 4):
             put(x, 0, z, 'smooth_stone' if abs(x - cx) < 3 else 'polished_andesite')
@@ -237,6 +241,116 @@ for side, (x1, x2) in enumerate(((OUT_W + 2, CW - 16), (CE + 16, OUT_E - 2))):
     for i, (z1, z2) in enumerate(zs):
         kind = 'garden' if (side == 0 and i == 1) or (side == 1 and i == 3) else 'house'
         court(x1, x2, z1, z2, kind, seed=side * 10 + i)
+
+# ---------------------------------------------------------------- finer details
+dr = random.Random(2024)
+def is_free(cells):
+    return all(get(*c) is None for c in cells)
+
+# 什锦窗: decorative windows in the courtyard walls, square / octagonal / fan in turn
+SHAPES = {
+    'square': [(i, j) for i in range(-3, 4) for j in range(-3, 4)],
+    'octagon': [(i, j) for i in range(-3, 4) for j in range(-3, 4) if abs(i) + abs(j) <= 4],
+    'fan': [(i, j) for i in range(-4, 5) for j in range(-2, 4) if (i * i) / 16.0 + ((j + 2) ** 2) / 25.0 <= 1.0 and j >= -2],
+}
+n_win = 0
+for (x1, z1, x2, z2, h) in WALLS:
+    if z1 != z2 or h != 16: continue
+    z = z1; a, b = min(x1, x2), max(x1, x2)
+    k = 0
+    for xc in range(a + 10, b - 9, 22):
+        cells = SHAPES[('square', 'octagon', 'fan')[k % 3]]
+        yc = 9
+        ring = [(i, j) for (i, j) in cells if any((i + di, j + dj) not in cells for di, dj in ((1,0),(-1,0),(0,1),(0,-1)))]
+        if not all(get(xc + i, yc + j, z) == WALL_UP for (i, j) in cells): continue
+        if not all(get(xc + i, yc + j, z + d) is None for (i, j) in cells for d in (-2, 2)): continue
+        for (i, j) in cells:
+            for d in (-1, 0, 1):
+                if (i, j) in ring: put(xc + i, yc + j, z + d, 'smooth_quartz')
+                elif d: put(xc + i, yc + j, z + d, 'air')
+                else: put(xc + i, yc + j, z, 'crimson_planks' if (i % 2 == 0 or j % 2 == 0) else 'white_stained_glass')
+        k += 1; n_win += 1
+print('wall windows:', n_win, file=sys.stderr)
+
+# 十字甬路: stone paths from the axis walk to the side halls
+def path_x(z, xa, xb):
+    for x in range(min(xa, xb), max(xa, xb) + 1):
+        for dz in range(-3, 4):
+            if get(x, 1, z + dz) is None and get(x, 0, z + dz) not in (None, 'grass_block', 'water'):
+                put(x, 0, z + dz, 'smooth_stone' if abs(dz) < 3 else 'polished_andesite')
+for zc, xl, xr in ((830, 300, 500), (616, 296, 504), (437, 292, 508), (292, 292, 508)):
+    path_x(zc, xl, AX - 10); path_x(zc, AX + 10, xr)
+
+# 香炉: bronze incense burners with smoke (a campfire in the bowl) before the two main halls
+def censer(x, y, z):
+    cells = [(x + i, y + j, z + k) for i in (-1, 0, 1) for k in (-1, 0, 1) for j in range(0, 5)]
+    if not is_free(cells): return False
+    fill(x - 1, y, z - 1, x + 1, y, z + 1, 'smooth_quartz')
+    for i, k in ((-1, -1), (1, -1), (-1, 1), (1, 1)): put(x + i, y + 1, z + k, 'stone_brick_wall')
+    fill(x - 1, y + 2, z - 1, x + 1, y + 2, z + 1, 'polished_blackstone')
+    put(x, y + 2, z, 'campfire')
+    for i, k in ((-1, 0), (1, 0)): put(x + i, y + 3, z + k, 'polished_blackstone')      # handles (耳)
+    return True
+for (z, y) in ((734, 7), (732, 7), (562, 6), (564, 6)):
+    if censer(AX, y, z): break
+for (z, y) in ((562, 6), (564, 6), (568, 6)):
+    if censer(AX, y, z): break
+
+# 上马石 and 拴马桩 along the street
+for x in (AX - 60, AX + 60):
+    if is_free([(x + i, y, 1050 + k) for i in (-2, -1, 0, 1, 2) for k in (-1, 0, 1) for y in (1, 2, 3)]):
+        fill(x - 1, 1, 1049, x + 1, 2, 1051, 'smooth_stone'); fill(x - 2, 1, 1049, x - 2, 1, 1051, 'stone_brick_slab[type=bottom]')
+        fill(x + 2, 1, 1049, x + 2, 1, 1051, 'stone_brick_slab[type=bottom]')
+for x in range(41, W - 20, 22):
+    if is_free([(x, y, 1100) for y in range(1, 6)] + [(x + 1, 1, 1100), (x - 1, 1, 1100)]):
+        fill(x, 1, 1100, x, 3, 1100, 'stone_brick_wall'); put(x, 4, 1100, 'chiseled_stone_bricks')
+
+# weeping willows (垂柳) at the water's edge
+def willow(x, z, seed):
+    r = random.Random(seed)
+    cells = [(x + i, y, z + k) for i in range(-5, 6) for k in range(-5, 6) for y in range(5, 13)]
+    cells += [(x + i, y, z + k) for i in (-1, 0, 1) for k in (-1, 0, 1) for y in range(1, 5)]
+    if any(get(*c) not in (None,) + tuple(FLOWERS) + ('short_grass', 'fern') for c in cells): return False
+    if get(x, 0, z) != 'grass_block': return False
+    for c in cells: B.pop(c, None)
+    for (i, k) in ((0, 0),): B.pop((x, 1, z), None)
+    lx = r.choice((-1, 1)); h = r.randint(7, 9)
+    for y in range(1, h + 1):
+        put(x + (lx if y > h - 3 else 0), y, z, 'oak_log')
+    cx = x + lx
+    for i in range(-4, 5):
+        for k in range(-4, 5):
+            d = (i * i + k * k) ** 0.5
+            if d > 4.4: continue
+            top = h + 2 - int(d / 2)
+            for y in range(h - 1, top + 1): put(cx + i, y, z + k, 'oak_leaves')
+            if d > 2.6 and r.random() < 0.6:                       # hanging strands
+                for y in range(h - 1 - r.randint(3, 6), h - 1): put(cx + i, y, z + k, 'oak_leaves')
+    return True
+n_w = 0
+for (x1, z1, x2, z2, n) in ((CW + 4, OUT_N + 6, CE - 4, 194, 7), (OUT_W + 4, 214, CW - 18, 408, 3), (CE + 18, 614, OUT_E - 4, 808, 3)):
+    tries = 0
+    while n > 0 and tries < 4000:
+        tries += 1
+        x, z = dr.randint(x1, x2), dr.randint(z1, z2)
+        near = any(str(get(x + i, 0, z + k)).startswith('water') for i in range(-6, 7) for k in range(-6, 7))
+        if near and willow(x, z, tries): n -= 1; n_w += 1
+print('willows:', n_w, file=sys.stderr)
+
+# stone tables and stools in the pavilions
+def stone_table(x, z, y):
+    if get(x, y, z) is not None: return
+    put(x, y, z, 'stone_brick_wall'); put(x, y + 1, z, 'smooth_quartz_slab[type=bottom]')
+    for i, k in ((-2, 0), (2, 0), (0, -2), (0, 2)):
+        if get(x + i, y, z + k) is None: put(x + i, y, z + k, 'stone_brick_wall')
+stone_table(AX, 150, 3); stone_table(475, 130, 3)
+stone_table(CW - 16 - 36, 410 - 40, 3); stone_table(OUT_E - 2 - 36, 810 - 40, 3)
+
+# weathering: a few cracked and mossy bricks low on the walls
+for (x, y, z), b in list(B.items()):
+    if y < 1: continue
+    if b == WALL_LOW and dr.random() < 0.07: B[(x, y, z)] = 'cracked_deepslate_bricks'
+    elif b == WALL_UP and y <= 9 and dr.random() < 0.04: B[(x, y, z)] = dr.choice(('mossy_stone_bricks', 'cracked_stone_bricks'))
 
 # ---------------------------------------------------------------- night lights
 def free(x1, z1, x2, z2, y2=9):
