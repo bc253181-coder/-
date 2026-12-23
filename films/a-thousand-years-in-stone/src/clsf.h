@@ -1,0 +1,4 @@
+void cls(F x,F y,F lod,F*o){static vector<Mip>m;if(m.empty()){
+#pragma omp critical
+ if(m.empty()){vector<Mip>q;Mip a{RN,RN,CLS};q.push_back(a);while(q.size()<6){Mip&p=q.back();Mip n{p.w/2,p.h/2,{}};n.d.resize((size_t)n.w*n.h*6);for(int j=0;j<n.h;j++)for(int i=0;i<n.w;i++)for(int c=0;c<6;c++){size_t k=((size_t)2*j*p.w+2*i)*6+c;n.d[((size_t)j*n.w+i)*6+c]=(p.d[k]+p.d[k+6]+p.d[k+p.w*6ul]+p.d[k+p.w*6ul+6]+2)>>2;}q.push_back(n);}m.swap(q);}}
+ lod=cl(lod,0,4.99f);int L=lod;F fl=lod-L;for(int c=0;c<6;c++)o[c]=0;for(int q=0;q<2;q++){const Mip&K=m[L+q];F s=.5f/(1<<(L+q));F u=cl((x+RN)*s-.5f,0,K.w-1.01f),v=cl((RN-y)*s-.5f,0,K.h-1.01f);int i=u,j=v;F a=u-i,b=v-j;const uint8_t*p=&K.d[((size_t)j*K.w+i)*6];const uint8_t*r=p+K.w*6ul;F w=q?fl:1-fl;for(int c=0;c<6;c++)o[c]+=w*mix(mix((F)p[c],(F)p[c+6],a),mix((F)r[c],(F)r[c+6],a),b)/255.f;}}
