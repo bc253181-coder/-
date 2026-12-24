@@ -1,0 +1,24 @@
+F gh(F x,F y){return G.bic(x,y);}
+V KH(7991,6942,57.1f),KA(7670,6600,68.3f),MK(7403,6212,68.6f),SP(8313,6503,20);
+F es(F u){return u*u*(3-2*u);}
+void mkScenes(){auto add=[&](Scene s){SC.push_back(s);};
+ {Scene s;s.name="s1";s.geo=2;s.dur=10;s.az=112;s.el=[](F u){return 4.6f+1.6f*u;};s.cam=[](F u,Cam&c){V p(12700+900*u,4300+1500*u,640-40*u);c.look(p,p+V(2600,7800,-1270+130*u),58);};s.expo=.86f;s.mie=8e-6f;s.fog=3.4e-3f;s.fogz=70;s.fogh=24;s.cir=.75f;s.wave=.020f;s.grade=V(1.05f,.955f,1.02f);add(s);}
+ {Scene s;s.name="s2";s.geo=0;s.obj=2;s.dur=9;s.az=122;s.el=[](F u){return 5.0f+1.5f*u;};s.line=[](F u){return 31-39*u;};s.cam=[](F u,Cam&c){c.look(V(62-12*u,-17+7*u,3.0f+2.0f*u),V(0,-1.5f+1.0f*u,12.6f-.4f*u),50);};s.expo=.62f;s.cir=.45f;s.grade=V(1.0f,.965f,1.12f);s.sat=.90f;add(s);}
+ {Scene s;s.name="s3";s.geo=3;s.obj=4;s.dur=10;s.az=282;s.el=[](F u){return 17.f;};s.cam=[](F u,Cam&c){V p(8560+330*u,14560-70*u,352-22*u);c.look(p,V(10400+170*u,13960,112),50);};s.expo=.60f;s.cir=.7f;s.wave=.030f;s.grade=V(1.02f,.97f,1.02f);add(s);}
+ {Scene s;s.name="s4";s.geo=2;s.dur=9;s.az=307;s.el=[](F u){return 6.8f-1.2f*u;};s.cam=[](F u,Cam&c){V p(15430+7*u,8330+12*u,gh(15400,8500)+2.0f+.7f*u);c.look(p,p+V(-60,82,7.5f),44);};s.expo=.50f;s.mie=9e-6f;s.cir=.9f;s.wave=.045f;s.bset=1;s.grade=V(1.04f,.98f,.96f);add(s);}
+ {Scene s;s.name="s5";s.geo=0;s.obj=3;s.dur=10;s.az=62;s.el=[](F u){return 41.f;};s.cam=[](F u,Cam&c){c.look(V(31-12*u,-.9f+.9f*u,1.9f+1.4f*u),V(-30,.4f,14.0f+1.0f*u),64);};s.expo=1.02f;s.rays=.10f;s.grade=V(1.0f,.98f,1.03f);add(s);}
+ {Scene s;s.name="s6";s.geo=2;s.dur=9;s.az=104;s.el=[](F u){return 8.5f+u;};s.cam=[](F u,Cam&c){V p(15300+260*u,8300+420*u,330+25*u);c.look(p,V(12800,11300,205),50);};s.expo=.72f;s.grade=V(1.04f,.96f,1.03f);s.mie=7e-6f;s.fog=1.3e-3f;s.fogz=72;s.fogh=20;s.cir=.4f;s.bset=2;add(s);}
+ {Scene s;s.name="s7";s.geo=1;s.obj=1;s.dur=10;s.az=236;s.el=[](F u){return 13.f-1.5f*u;};s.cam=[](F u,Cam&c){V p(7330+330*u,4780+30*u,142-14*u);c.look(p,V(7685+20*u,6600,112),33);};s.expo=.64f;s.mie=9e-6f;s.cir=.8f;s.grade=V(1.04f,.965f,1.03f);add(s);}
+ {Scene s;s.name="s8";s.geo=1;s.obj=1;s.dur=9;s.az=158;s.el=[](F u){return 24.f+u;};s.cam=[](F u,Cam&c){V p=SP+V(112-24*u,-34+15*u,4.6f+2.4f*u);c.look(p,SP+V(0,5.0f-1.5f*u,12.0f),35);};s.expo=.50f;s.mie=7e-6f;s.cir=.8f;s.grade=V(1.03f,.97f,1.04f);add(s);}
+ {Scene s;s.name="s9";s.geo=1;s.obj=1;s.dur=9;s.az=300;s.el=[](F u){return -18.f;};s.night=true;s.cam=[](F u,Cam&c){V p(7170+110*u,8020,104+5*u);c.look(p,V(7730,6600,345+50*u),60);};s.expo=7.f;s.mw=-.32f;s.sat=1.1f;add(s);}
+}
+void setup(){OBJ=S->obj==1?SP:S->obj==4?V(9450,14080,0):V(0);if(S->obj==4)OBJ.z=G.bic(9450,14080);
+ PYR={{KH,115.2f,146.6f,.95f,138.5f,0},{KA,107.7f,138.6f,1.0f,136.9f,106},{MK,54.2f,65.5f,1.1f,61.5f,0}};auto q=[&](F x,F y,F b,F h,F tr){PYR.push_back({V(x,y,G.bic(x,y)-1),b,h,1.0f,tr,0});};if(S->obj==1){q(8160,6905,23.5f,30,20);q(8163,6850,24,30,23);q(8166,6792,23,29.6f,28);q(7440,6100,22,28.4f,27);q(7392,6100,18,24,20);q(7344,6100,18,24,19);}
+ if(S->bset){for(auto n:{"fel","fel2","palm","palm2","b0","b1","b2"}){TX.emplace_back();TX.back().load(n);}}}
+F WZ=0;extern vector<V>SHORE;
+
+void anim(const Cam&c){BL.clear();if(S->bset==1){WZ=G.bic(15400,8500);V r=norm(V(c.r.x,c.r.y,0)),f=norm(V(c.f.x,c.f.y,0));Cam c0;S->cam(0,c0);V r0=norm(V(c0.r.x,c0.r.y,0)),f0=norm(V(c0.f.x,c0.f.y,0));V b(c0.p.x,c0.p.y,WZ);auto F_=[&](F dist,F off,F v,int tx,F tl,F sz){V p=b+f0*dist+r0*(off+v*TT);F bob=.05f*sinf(TT*1.1f+dist);Bill q;q.c=p+V(0,0,-.55f*sz+bob);q.ux=norm(r0+f0*.12f);q.w=12*sz;q.h=15*sz;q.tx=tx;q.tl=tl+.012f*sinf(TT*.9f+dist);q.nl=.62f;q.ball=false;BL.push_back(q);};
+  F_(62,-15,1.15f,0,.05f,1);F_(118,24,.9f,0,.04f,1.05f);F_(185,-52,1.0f,0,.05f,1);F_(230,70,-.8f,1,-.04f,1);F_(300,8,.9f,0,.05f,1.1f);
+  for(size_t i=0;i+1<SHORE.size();i++){V a=SHORE[i],e=SHORE[i+1];Bill q;q.c=(a+e)*.5f;q.c.z=WZ-.4f;V u=e-a;u.z=0;q.w=len(u);q.ux=norm(u);if(dot(q.ux,r)<0)q.ux=q.ux*-1;q.h=60*q.w/1200*1.0f;q.h=60*.75f;q.tx=i%2?2:3;F s=q.w/(1200*.75f);q.u0=h01(i,3)*(1-s);q.u1=q.u0+s;q.tl=0;q.nl=.55f;q.ball=false;BL.push_back(q);}}
+ if(S->bset==2){V r=norm(V(c.r.x,c.r.y,0));struct B{F x,y,z;int t;F s;};for(auto k:vector<B>{{15060,8900,372,2,1},{14700,9130,318,1,1},{14480,9020,345,0,1},{14060,9330,300,1,1},{14300,9900,420,2,1},{13500,9560,350,0,1},{13850,10500,300,1,1},{13100,10300,395,2,1},{12800,9500,255,1,1},{13500,11000,360,0,1},{14650,9700,255,2,1},{12600,10900,320,0,1},{12950,11600,420,1,1}}){Bill q;q.c=V(k.x+TT*1.6f,k.y+TT*1.2f,k.z+TT*(.5f+.4f*sinf(k.x)));q.ux=r;q.w=24;q.h=33.6f;q.tx=4+k.t;q.tl=0;q.nl=.95f;q.ball=true;BL.push_back(q);}}}
+vector<V>SHORE={V(14966,8200,0),V(15196,8600,0),V(15416,9000,0),V(15646,9400,0),V(15946,9800,0),V(16206,10200,0),V(16376,10600,0),V(16546,11000,0),V(16696,11400,0),V(16836,11800,0),V(17016,12200,0)};
